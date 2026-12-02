@@ -87,9 +87,17 @@ def generate_display_size(layer: Layer) -> str:
             or type(layer).__name__ == 'Surface'
             or layer.multiscale is True
         ):
+            sizes = [
+                getattr(layer_data, 'nbytes', None)
+                for layer_data in layer.data
+            ]
+            if any(size is None for size in sizes):
+                return 'Unavailable'
             size = sum(d.nbytes for d in layer.data)
         else:
-            size = layer.data.nbytes
+            size = getattr(layer.data, 'nbytes', None)
+            if size is None:
+                return 'Unavailable'
         suffix = ' (in memory)'
     text = _generate_text_for_size(size, suffix=suffix)
 
