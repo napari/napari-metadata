@@ -466,7 +466,7 @@ class ScaleBarMetadata:
                 self._scale_bar_opacity,
             ]
         )
-        self._connect_scale_bar_events()
+        self._connect_events()
 
     @property
     def components(self) -> list[ViewerComponentBase]:
@@ -478,19 +478,30 @@ class ScaleBarMetadata:
         for component in self._components:
             component.load_entries(self._napari_viewer)
 
-    def _connect_scale_bar_events(self) -> None:
+    def _connect_events(self) -> None:
         get_scale_bar(self._napari_viewer).events.connect(
             self._on_scale_bar_changed
         )
+        get_settings().appearance.events.font_size.connect(
+            self._on_settings_font_size_changed
+        )
 
-    def _disconnect_scale_bar_events(self) -> None:
+    def _disconnect_events(self) -> None:
         with suppress(TypeError, ValueError, RuntimeError):
             get_scale_bar(self._napari_viewer).events.disconnect(
                 self._on_scale_bar_changed
             )
+        with suppress(TypeError, ValueError, RuntimeError):
+            get_settings().appearance.events.font_size.disconnect(
+                self._on_settings_font_size_changed
+            )
 
     def _on_scale_bar_changed(self, event=None) -> None:
         self.refresh()
+
+    def _on_settings_font_size_changed(self, event=None) -> None:
+        if self._scale_bar_font_size.scale_bar.font_size is None:
+            self._scale_bar_font_size.load_entries()
 
 
 class ScaleBarWidget(QWidget):
@@ -553,7 +564,7 @@ class ScaleBarWidget(QWidget):
         )
 
     def closeEvent(self, event) -> None:  # type: ignore
-        self._metadata._disconnect_scale_bar_events()
+        self._metadata._disconnect_events()
         super().closeEvent(event)
 
 
