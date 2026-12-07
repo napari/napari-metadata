@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from napari._qt.widgets.qt_color_swatch import QColorSwatchEdit
 from napari.components._viewer_constants import CanvasPosition
 from napari.components.overlays import ScaleBarOverlay
+from napari.settings import get_settings
 from qtpy.QtCore import QSignalBlocker, Qt
 from qtpy.QtWidgets import (
     QCheckBox,
@@ -117,7 +118,10 @@ class ScaleBarFontSize(ScaleBarComponentBase):
 
     def _update_display(self) -> None:
         with QSignalBlocker(self._font_size_spinbox):
-            self._font_size_spinbox.setValue(self.scale_bar.font_size)
+            font_size: float | None = self.scale_bar.font_size
+            if font_size is None:
+                font_size = get_settings().appearance.font_size
+            self._font_size_spinbox.setValue(font_size)
 
     def _get_display_text(self) -> str:
         return str(self._font_size_spinbox.value())
