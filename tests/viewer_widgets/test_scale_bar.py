@@ -172,6 +172,48 @@ class TestScaleBarFontSize:
 
         assert get_scale_bar(viewer_model).font_size is None
 
+    def test_settings_font_size_change_respects_font_size_value(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 18)
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 8
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        spinbox = widget._metadata._scale_bar_font_size._font_size_spinbox
+
+        settings.appearance.font_size = 17
+
+        assert spinbox.value() == 8
+        assert scale_bar.font_size == 8
+
+    def test_font_size_updates_after_reopening(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 9)
+        get_scale_bar(viewer_model).font_size = None
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        spinbox = widget._metadata._scale_bar_font_size._font_size_spinbox
+
+        widget.close()
+        settings.appearance.font_size = 19
+        assert spinbox.value() == 9
+
+        widget.show()
+        assert spinbox.value() == 19
+
+        settings.appearance.font_size = 6
+        assert spinbox.value() == 6
+
 
 class TestScaleBarFixedLength:
     def test_load_entries_reflects_viewer_length(
