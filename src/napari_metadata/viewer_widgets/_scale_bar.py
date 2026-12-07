@@ -466,7 +466,6 @@ class ScaleBarMetadata:
                 self._scale_bar_opacity,
             ]
         )
-        self._connect_events()
 
     @property
     def components(self) -> list[ViewerComponentBase]:

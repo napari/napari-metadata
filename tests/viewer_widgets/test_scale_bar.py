@@ -18,6 +18,7 @@ from napari_metadata.viewer_widgets._scale_bar import (
     ScaleBarPosition,
     ScaleBarTicks,
     ScaleBarVisible,
+    ScaleBarWidget,
     _supports_auto_box_color,
     get_scale_bar,
 )
@@ -149,6 +150,26 @@ class TestScaleBarFontSize:
         component.load_entries()
 
         assert component._font_size_spinbox.value() == 6
+        assert get_scale_bar(viewer_model).font_size is None
+
+    def test_settings_font_size_updates_spinbox(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 7)
+        get_scale_bar(viewer_model).font_size = None
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._font_size_spinbox.value() == 7
+
+        settings.appearance.font_size = 17
+        assert component._font_size_spinbox.value() == 17
+
         assert get_scale_bar(viewer_model).font_size is None
 
 
