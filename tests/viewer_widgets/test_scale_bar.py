@@ -131,14 +131,21 @@ class TestScaleBarFontSize:
 
         assert get_scale_bar(viewer_model).font_size == 16.0
 
-    def test_clear_resets_to_default(self, viewer_model, parent_widget):
-        get_scale_bar(viewer_model).font_size = 24.0
+    def test_clear_refreshes_font_size(self, viewer_model, parent_widget):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 6
         component = ScaleBarFontSize(viewer_model, parent_widget)
-        component.load_entries()
 
+        scale_bar.font_size = 18
+        # A standalone ScaleBarFontSize does not connect the
+        # spinbox value to the font_size signal. The value
+        # should stay the same.
+        assert component._font_size_spinbox.value() == 6
+
+        # This updates the spinbox
         component.clear()
 
-        assert component.value_widgets[0].value() == 10.0
+        assert component._font_size_spinbox.value() == 18
 
     def test_font_size_none_applies_settings_font_size(
         self, viewer_model, parent_widget, monkeypatch
