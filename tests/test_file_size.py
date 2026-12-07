@@ -143,4 +143,8 @@ class TestGenerateDisplaySize:
         layer.multiscale = False
         layer.data = object()
 
-        assert generate_display_size(layer) == 'Unavailable'
+        assert generate_display_size(layer) == 'N/A'
+
+        layer.multiscale = True
+        layer.data = [object()]
+        assert generate_display_size(layer) == 'N/A'
