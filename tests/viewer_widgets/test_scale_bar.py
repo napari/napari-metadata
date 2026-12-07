@@ -22,6 +22,8 @@ from napari_metadata.viewer_widgets._scale_bar import (
     get_scale_bar,
 )
 
+from napari.settings import NapariSettings, get_settings
+
 requires_auto_box_color = pytest.mark.skipif(
     not _supports_auto_box_color(),
     reason='automatic box color (box_color=None) was added in napari 0.7.0',
@@ -136,6 +138,18 @@ class TestScaleBarFontSize:
         component.clear()
 
         assert component.value_widgets[0].value() == 10.0
+
+    def test_font_size_none_applies_settings_font_size(
+        self, viewer_model, parent_widget, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 6)
+        get_scale_bar(viewer_model).font_size = None
+        component = ScaleBarFontSize(viewer_model, parent_widget)
+        component.load_entries()
+
+        assert component._font_size_spinbox.value() == 6
+        assert get_scale_bar(viewer_model).font_size is None
 
 
 class TestScaleBarFixedLength:
