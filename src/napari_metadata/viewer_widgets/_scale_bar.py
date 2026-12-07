@@ -567,6 +567,11 @@ class ScaleBarWidget(QWidget):
         self._metadata._disconnect_events()
         super().closeEvent(event)
 
+    def showEvent(self, event) -> None:  # type: ignore
+        self._metadata._connect_events()
+        self._metadata.refresh()
+        super().showEvent(event)
+
 
 # TODO:
 # There is an issue when setting the scale bar length. When it is set, the canvas won't update. This is a scale_bar.events.length issue, not a widget issue. We need to call refresh on something or, preferably, change the behavior on napari. That is strange because the font size does refresh the canvas
