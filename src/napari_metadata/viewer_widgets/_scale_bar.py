@@ -105,22 +105,26 @@ class ScaleBarFontSize(ScaleBarComponentBase):
         self._font_size_spinbox.setRange(0.0000001, 100)
         self._font_size_spinbox.setSingleStep(1)
         self._font_size_spinbox.setDecimals(0)
-        self._font_size_spinbox.setValue(10)
         self._font_size_spinbox.valueChanged.connect(self._on_value_changed)
+        self._auto_cb = QCheckBox('auto', parent=parent_widget)
+        self._auto_cb.toggled.connect(self._solve_auto_font_size)
+        self._update_display()
 
     @property
     def value_widgets(self) -> list[QWidget]:
-        return [self._font_size_spinbox]
+        return [self._font_size_spinbox, self._auto_cb]
 
     def clear(self) -> None:
-        with QSignalBlocker(self._font_size_spinbox):
-            self._font_size_spinbox.setValue(10)
+        self._update_display()
 
     def _update_display(self) -> None:
         with QSignalBlocker(self._font_size_spinbox):
             font_size: float | None = self.scale_bar.font_size
-            if font_size is None:
-                font_size = get_settings().appearance.font_size
+            with QSignalBlocker(self._auto_cb):
+                self._auto_cb.setChecked(font_size is None)
+                self._font_size_spinbox.setEnabled(font_size is not None)
+                if font_size is None:
+                    font_size = get_settings().appearance.font_size
             self._font_size_spinbox.setValue(font_size)
 
     def _get_display_text(self) -> str:
@@ -128,6 +132,16 @@ class ScaleBarFontSize(ScaleBarComponentBase):
 
     def _on_value_changed(self) -> None:
         self.scale_bar.font_size = self._font_size_spinbox.value()
+
+    def _solve_auto_font_size(self, checked: bool) -> None:
+        if checked:
+            self.scale_bar.font_size = None
+        elif self.scale_bar.font_size is None:
+            self.scale_bar.font_size = get_settings().appearance.font_size
+        else:
+            self._font_size_spinbox.setValue(self.scale_bar.font_size)
+
+        self._font_size_spinbox.setEnabled(not checked)
 
 
 class ScaleBarFixedLength(ScaleBarComponentBase):
