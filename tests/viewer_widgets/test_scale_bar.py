@@ -147,6 +147,106 @@ class TestScaleBarFontSize:
 
         assert component._font_size_spinbox.value() == 18
 
+    def test_initial_states_when_font_size_is_none(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = None
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 20)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert scale_bar.font_size is None
+        assert component._font_size_spinbox.value() == 20
+        assert not component._font_size_spinbox.isEnabled()
+        assert component._auto_cb.isChecked()
+
+    def test_checked_auto_checkbox_sets_font_size_values(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 15
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 6)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._font_size_spinbox.value() == 15
+        assert component._font_size_spinbox.isEnabled()
+        assert not component._auto_cb.isChecked()
+
+        component._auto_cb.setChecked(True)
+
+        assert scale_bar.font_size is None
+        assert component._font_size_spinbox.value() == 6
+        assert not component._font_size_spinbox.isEnabled()
+        assert component._auto_cb.isChecked()
+
+    def test_unchecking_auto_sets_font_size_to_settings_value(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = None
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 11)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._auto_cb.isChecked()
+        assert scale_bar.font_size is None
+
+        component._auto_cb.setChecked(False)
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.isEnabled()
+        assert component._font_size_spinbox.value() == 11
+        assert scale_bar.font_size == 11
+
+    def test_font_size_setting_updates_checkbox_and_spinbox_states(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 5
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 20)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.value() == 5
+
+        scale_bar.font_size = None
+
+        assert component._auto_cb.isChecked()
+        assert component._font_size_spinbox.value() == 20
+        assert not component._font_size_spinbox.isEnabled()
+
+        scale_bar.font_size = 3
+
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.isEnabled()
+        assert component._font_size_spinbox.value() == 3
+
     def test_font_size_none_applies_settings_font_size(
         self, viewer_model, parent_widget, monkeypatch
     ):
