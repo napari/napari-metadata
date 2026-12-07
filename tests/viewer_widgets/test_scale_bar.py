@@ -554,9 +554,12 @@ class TestScaleBarMetadata:
         assert component_b.loaded_viewers == [viewer_model]
 
     def test_visible_event_refreshes_visibility_component(
-        self, viewer_model, parent_widget
+        self, viewer_model, qtbot
     ):
-        coordinator = ScaleBarMetadata(viewer_model, parent_widget)
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+        coordinator = widget._metadata
         visibility_component = coordinator._scale_bar_visible
         initial_checked = visibility_component.value_widgets[0].isChecked()
 
