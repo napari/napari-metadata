@@ -92,12 +92,12 @@ def generate_display_size(layer: Layer) -> str:
                 for layer_data in layer.data
             ]
             if any(size is None for size in sizes):
-                return 'Unavailable'
+                return 'N/A'
             size = sum(size for size in sizes if size is not None)
         else:
             size = getattr(layer.data, 'nbytes', None)
             if size is None:
-                return 'Unavailable'
+                return 'N/A'
         suffix = ' (in memory)'
     text = _generate_text_for_size(size, suffix=suffix)
 
