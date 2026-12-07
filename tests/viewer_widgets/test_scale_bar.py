@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from napari.components._viewer_constants import CanvasPosition
+from napari.settings import NapariSettings, get_settings
 
 from napari_metadata.viewer_widgets._base import ViewerComponentBase
 from napari_metadata.viewer_widgets._scale_bar import (
@@ -22,8 +23,6 @@ from napari_metadata.viewer_widgets._scale_bar import (
     _supports_auto_box_color,
     get_scale_bar,
 )
-
-from napari.settings import NapariSettings, get_settings
 
 requires_auto_box_color = pytest.mark.skipif(
     not _supports_auto_box_color(),
