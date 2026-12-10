@@ -106,31 +106,32 @@ class ScaleBarFontSize(ScaleBarComponentBase):
         self._font_size_spinbox.setSingleStep(1)
         self._font_size_spinbox.setDecimals(0)
         self._font_size_spinbox.valueChanged.connect(self._on_value_changed)
-        self._auto_cb = QCheckBox('auto', parent=parent_widget)
-        self._auto_cb.toggled.connect(self._solve_auto_font_size)
         # napari < 0.10 rejects font_size=None, so there is no 'auto' there.
-        self._auto_supported = _supports_auto_font_size()
-        if not self._auto_supported:
-            self._auto_cb.hide()
+        self._auto_cb: QCheckBox | None = None
+        if _supports_auto_font_size():
+            self._auto_cb = QCheckBox('auto', parent=parent_widget)
+            self._auto_cb.toggled.connect(self._solve_auto_font_size)
         self._update_display()
 
     @property
     def value_widgets(self) -> list[QWidget]:
-        if not self._auto_supported:
-            return [self._font_size_spinbox]
-        return [self._font_size_spinbox, self._auto_cb]
+        widgets: list[QWidget] = [self._font_size_spinbox]
+        if self._auto_cb is not None:
+            widgets.append(self._auto_cb)
+        return widgets
 
     def clear(self) -> None:
         self._update_display()
 
     def _update_display(self) -> None:
-        with QSignalBlocker(self._font_size_spinbox):
-            font_size: float | None = self.scale_bar.font_size
+        font_size: float | None = self.scale_bar.font_size
+        if self._auto_cb is not None:
             with QSignalBlocker(self._auto_cb):
                 self._auto_cb.setChecked(font_size is None)
-                self._font_size_spinbox.setEnabled(font_size is not None)
-                if font_size is None:
-                    font_size = get_settings().appearance.font_size
+        self._font_size_spinbox.setEnabled(font_size is not None)
+        if font_size is None:
+            font_size = get_settings().appearance.font_size
+        with QSignalBlocker(self._font_size_spinbox):
             self._font_size_spinbox.setValue(font_size)
 
     def _get_display_text(self) -> str:

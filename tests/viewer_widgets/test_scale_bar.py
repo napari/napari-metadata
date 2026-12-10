@@ -160,8 +160,8 @@ class TestScaleBarFontSize:
         )
         component = ScaleBarFontSize(viewer_model, parent_widget)
 
+        assert component._auto_cb is None
         assert component.value_widgets == [component._font_size_spinbox]
-        assert component._auto_cb.isHidden()
 
     @requires_auto_font_size
     def test_initial_states_when_font_size_is_none(
