@@ -108,10 +108,16 @@ class ScaleBarFontSize(ScaleBarComponentBase):
         self._font_size_spinbox.valueChanged.connect(self._on_value_changed)
         self._auto_cb = QCheckBox('auto', parent=parent_widget)
         self._auto_cb.toggled.connect(self._solve_auto_font_size)
+        # napari < 0.10 rejects font_size=None, so there is no 'auto' there.
+        self._auto_supported = _supports_auto_font_size()
+        if not self._auto_supported:
+            self._auto_cb.hide()
         self._update_display()
 
     @property
     def value_widgets(self) -> list[QWidget]:
+        if not self._auto_supported:
+            return [self._font_size_spinbox]
         return [self._font_size_spinbox, self._auto_cb]
 
     def clear(self) -> None:
@@ -240,20 +246,36 @@ class ScaleBarColor(ScaleBarComponentBase):
 
 
 @cache
-def _supports_auto_box_color() -> bool:
-    """Whether napari chooses the scale bar box color when it is `None`.
+def _field_allows_none(name: str) -> bool:
+    """Whether the installed napari accepts `None` for scale bar field `name`.
 
-    napari 0.7.0 made `box_color` optional, defaulting to `None` for an
-    automatic color. Older versions default to a fixed color and reject
-    `None`. The field definition is inspected, so no overlay is instantiated.
+    The field definition is inspected, so no overlay is instantiated.
     """
     # pydantic v2 (newer napari) exposes `model_fields`; its default is None
     # only for an optional field. In pydantic v1 (older napari) the default is
     # also None for default_factory fields, so check allow_none instead.
     fields = getattr(ScaleBarOverlay, 'model_fields', None)
     if fields is not None:
-        return fields['box_color'].default is None
-    return ScaleBarOverlay.__fields__['box_color'].allow_none
+        return fields[name].default is None
+    return ScaleBarOverlay.__fields__[name].allow_none
+
+
+def _supports_auto_box_color() -> bool:
+    """Whether napari chooses the scale bar box color when it is `None`.
+
+    napari 0.7.0 made `box_color` optional, defaulting to `None` for an
+    automatic color. Older versions default to a fixed color and reject `None`.
+    """
+    return _field_allows_none('box_color')
+
+
+def _supports_auto_font_size() -> bool:
+    """Whether napari uses the global font size when `font_size` is `None`.
+
+    napari 0.10.0 made `font_size` optional, defaulting to `None`. Older
+    versions default to a fixed size and reject `None`.
+    """
+    return _field_allows_none('font_size')
 
 
 class ScaleBarBox(ScaleBarComponentBase):

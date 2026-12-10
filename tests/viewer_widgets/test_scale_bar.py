@@ -21,12 +21,17 @@ from napari_metadata.viewer_widgets._scale_bar import (
     ScaleBarVisible,
     ScaleBarWidget,
     _supports_auto_box_color,
+    _supports_auto_font_size,
     get_scale_bar,
 )
 
 requires_auto_box_color = pytest.mark.skipif(
     not _supports_auto_box_color(),
     reason='automatic box color (box_color=None) was added in napari 0.7.0',
+)
+requires_auto_font_size = pytest.mark.skipif(
+    not _supports_auto_font_size(),
+    reason='automatic font size (font_size=None) was added in napari 0.10.0',
 )
 
 
@@ -146,6 +151,19 @@ class TestScaleBarFontSize:
 
         assert component._font_size_spinbox.value() == 18
 
+    def test_no_auto_checkbox_without_napari_support(
+        self, viewer_model, parent_widget, monkeypatch
+    ):
+        monkeypatch.setattr(
+            'napari_metadata.viewer_widgets._scale_bar._supports_auto_font_size',
+            lambda: False,
+        )
+        component = ScaleBarFontSize(viewer_model, parent_widget)
+
+        assert component.value_widgets == [component._font_size_spinbox]
+        assert component._auto_cb.isHidden()
+
+    @requires_auto_font_size
     def test_initial_states_when_font_size_is_none(
         self, viewer_model, qtbot, monkeypatch
     ):
@@ -166,6 +184,7 @@ class TestScaleBarFontSize:
         assert not component._font_size_spinbox.isEnabled()
         assert component._auto_cb.isChecked()
 
+    @requires_auto_font_size
     def test_checked_auto_checkbox_sets_font_size_values(
         self, viewer_model, qtbot, monkeypatch
     ):
@@ -192,6 +211,7 @@ class TestScaleBarFontSize:
         assert not component._font_size_spinbox.isEnabled()
         assert component._auto_cb.isChecked()
 
+    @requires_auto_font_size
     def test_unchecking_auto_sets_font_size_to_settings_value(
         self, viewer_model, qtbot, monkeypatch
     ):
@@ -216,6 +236,7 @@ class TestScaleBarFontSize:
         assert component._font_size_spinbox.value() == 11
         assert scale_bar.font_size == 11
 
+    @requires_auto_font_size
     def test_font_size_setting_updates_checkbox_and_spinbox_states(
         self, viewer_model, qtbot, monkeypatch
     ):
@@ -246,6 +267,7 @@ class TestScaleBarFontSize:
         assert component._font_size_spinbox.isEnabled()
         assert component._font_size_spinbox.value() == 3
 
+    @requires_auto_font_size
     def test_font_size_none_applies_settings_font_size(
         self, viewer_model, parent_widget, monkeypatch
     ):
@@ -258,6 +280,7 @@ class TestScaleBarFontSize:
         assert component._font_size_spinbox.value() == 6
         assert get_scale_bar(viewer_model).font_size is None
 
+    @requires_auto_font_size
     def test_settings_font_size_updates_spinbox(
         self, viewer_model, qtbot, monkeypatch
     ):
@@ -297,6 +320,7 @@ class TestScaleBarFontSize:
         assert spinbox.value() == 8
         assert scale_bar.font_size == 8
 
+    @requires_auto_font_size
     def test_font_size_updates_after_reopening(
         self, viewer_model, qtbot, monkeypatch
     ):
