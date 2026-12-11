@@ -302,23 +302,27 @@ class TestScaleBarFontSize:
         assert get_scale_bar(viewer_model).font_size is None
 
     def test_settings_font_size_change_respects_font_size_value(
-        self, viewer_model, qtbot, monkeypatch
+        self, viewer_model, parent_widget, monkeypatch
     ):
         settings = get_settings()
+        # NapariSettings saves to the user's config file on every change.
+        monkeypatch.setattr(type(settings), '_maybe_save', lambda self: None)
         monkeypatch.setattr(settings.appearance, 'font_size', 18)
         scale_bar = get_scale_bar(viewer_model)
         scale_bar.font_size = 8
-
-        widget = ScaleBarWidget(viewer_model)
-        qtbot.addWidget(widget)
-        widget.show()
-
-        spinbox = widget._metadata._scale_bar_font_size._font_size_spinbox
+        # Connect directly instead of showing a window: on napari 0.5.2 a
+        # global font size change while a ScaleBarWidget is shown segfaults
+        # in QToggleSwitch painting on CI (ubuntu, xvfb).
+        metadata = ScaleBarMetadata(viewer_model, parent_widget)
+        metadata._connect_events()
+        metadata.refresh()
+        spinbox = metadata._scale_bar_font_size._font_size_spinbox
 
         settings.appearance.font_size = 17
 
         assert spinbox.value() == 8
         assert scale_bar.font_size == 8
+        metadata._disconnect_events()
 
     @requires_auto_font_size
     def test_font_size_updates_after_reopening(
