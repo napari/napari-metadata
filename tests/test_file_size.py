@@ -136,3 +136,15 @@ class TestGenerateDisplaySize:
         layer = napari.layers.Image(data)
         result = generate_display_size(layer)
         assert '(in memory)' in result
+
+    def test_no_nbytes_data_object(self):
+        layer = MagicMock(spec=napari.layers.Image)
+        layer.source.path = ''
+        layer.multiscale = False
+        layer.data = object()
+
+        assert generate_display_size(layer) == 'N/A'
+
+        layer.multiscale = True
+        layer.data = [object()]
+        assert generate_display_size(layer) == 'N/A'
