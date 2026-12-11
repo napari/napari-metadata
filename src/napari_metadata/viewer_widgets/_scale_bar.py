@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from napari._qt.widgets.qt_color_swatch import QColorSwatchEdit
 from napari.components._viewer_constants import CanvasPosition
 from napari.components.overlays import ScaleBarOverlay
+from napari.settings import get_settings
 from qtpy.QtCore import QSignalBlocker, Qt
 from qtpy.QtWidgets import (
     QCheckBox,
@@ -104,26 +105,50 @@ class ScaleBarFontSize(ScaleBarComponentBase):
         self._font_size_spinbox.setRange(0.0000001, 100)
         self._font_size_spinbox.setSingleStep(1)
         self._font_size_spinbox.setDecimals(0)
-        self._font_size_spinbox.setValue(10)
         self._font_size_spinbox.valueChanged.connect(self._on_value_changed)
+        # napari < 0.10 rejects font_size=None, so there is no 'auto' there.
+        self._auto_cb: QCheckBox | None = None
+        if _supports_auto_font_size():
+            self._auto_cb = QCheckBox('auto', parent=parent_widget)
+            self._auto_cb.toggled.connect(self._solve_auto_font_size)
+        self._update_display()
 
     @property
     def value_widgets(self) -> list[QWidget]:
-        return [self._font_size_spinbox]
+        widgets: list[QWidget] = [self._font_size_spinbox]
+        if self._auto_cb is not None:
+            widgets.append(self._auto_cb)
+        return widgets
 
     def clear(self) -> None:
-        with QSignalBlocker(self._font_size_spinbox):
-            self._font_size_spinbox.setValue(10)
+        self._update_display()
 
     def _update_display(self) -> None:
+        font_size: float | None = self.scale_bar.font_size
+        if self._auto_cb is not None:
+            with QSignalBlocker(self._auto_cb):
+                self._auto_cb.setChecked(font_size is None)
+        self._font_size_spinbox.setEnabled(font_size is not None)
+        if font_size is None:
+            font_size = get_settings().appearance.font_size
         with QSignalBlocker(self._font_size_spinbox):
-            self._font_size_spinbox.setValue(self.scale_bar.font_size)
+            self._font_size_spinbox.setValue(font_size)
 
     def _get_display_text(self) -> str:
         return str(self._font_size_spinbox.value())
 
     def _on_value_changed(self) -> None:
         self.scale_bar.font_size = self._font_size_spinbox.value()
+
+    def _solve_auto_font_size(self, checked: bool) -> None:
+        if checked:
+            self.scale_bar.font_size = None
+        elif self.scale_bar.font_size is None:
+            self.scale_bar.font_size = get_settings().appearance.font_size
+        else:
+            self._font_size_spinbox.setValue(self.scale_bar.font_size)
+
+        self._font_size_spinbox.setEnabled(not checked)
 
 
 class ScaleBarFixedLength(ScaleBarComponentBase):
@@ -222,20 +247,36 @@ class ScaleBarColor(ScaleBarComponentBase):
 
 
 @cache
-def _supports_auto_box_color() -> bool:
-    """Whether napari chooses the scale bar box color when it is `None`.
+def _field_allows_none(name: str) -> bool:
+    """Whether the installed napari accepts `None` for scale bar field `name`.
 
-    napari 0.7.0 made `box_color` optional, defaulting to `None` for an
-    automatic color. Older versions default to a fixed color and reject
-    `None`. The field definition is inspected, so no overlay is instantiated.
+    The field definition is inspected, so no overlay is instantiated.
     """
     # pydantic v2 (newer napari) exposes `model_fields`; its default is None
     # only for an optional field. In pydantic v1 (older napari) the default is
     # also None for default_factory fields, so check allow_none instead.
     fields = getattr(ScaleBarOverlay, 'model_fields', None)
     if fields is not None:
-        return fields['box_color'].default is None
-    return ScaleBarOverlay.__fields__['box_color'].allow_none
+        return fields[name].default is None
+    return ScaleBarOverlay.__fields__[name].allow_none
+
+
+def _supports_auto_box_color() -> bool:
+    """Whether napari chooses the scale bar box color when it is `None`.
+
+    napari 0.7.0 made `box_color` optional, defaulting to `None` for an
+    automatic color. Older versions default to a fixed color and reject `None`.
+    """
+    return _field_allows_none('box_color')
+
+
+def _supports_auto_font_size() -> bool:
+    """Whether napari uses the global font size when `font_size` is `None`.
+
+    napari 0.10.0 made `font_size` optional, defaulting to `None`. Older
+    versions default to a fixed size and reject `None`.
+    """
+    return _field_allows_none('font_size')
 
 
 class ScaleBarBox(ScaleBarComponentBase):
@@ -462,7 +503,6 @@ class ScaleBarMetadata:
                 self._scale_bar_opacity,
             ]
         )
-        self._connect_scale_bar_events()
 
     @property
     def components(self) -> list[ViewerComponentBase]:
@@ -474,19 +514,30 @@ class ScaleBarMetadata:
         for component in self._components:
             component.load_entries(self._napari_viewer)
 
-    def _connect_scale_bar_events(self) -> None:
+    def _connect_events(self) -> None:
         get_scale_bar(self._napari_viewer).events.connect(
             self._on_scale_bar_changed
         )
+        get_settings().appearance.events.font_size.connect(
+            self._on_settings_font_size_changed
+        )
 
-    def _disconnect_scale_bar_events(self) -> None:
+    def _disconnect_events(self) -> None:
         with suppress(TypeError, ValueError, RuntimeError):
             get_scale_bar(self._napari_viewer).events.disconnect(
                 self._on_scale_bar_changed
             )
+        with suppress(TypeError, ValueError, RuntimeError):
+            get_settings().appearance.events.font_size.disconnect(
+                self._on_settings_font_size_changed
+            )
 
     def _on_scale_bar_changed(self, event=None) -> None:
         self.refresh()
+
+    def _on_settings_font_size_changed(self, event=None) -> None:
+        if self._scale_bar_font_size.scale_bar.font_size is None:
+            self._scale_bar_font_size.load_entries()
 
 
 class ScaleBarWidget(QWidget):
@@ -549,8 +600,13 @@ class ScaleBarWidget(QWidget):
         )
 
     def closeEvent(self, event) -> None:  # type: ignore
-        self._metadata._disconnect_scale_bar_events()
+        self._metadata._disconnect_events()
         super().closeEvent(event)
+
+    def showEvent(self, event) -> None:  # type: ignore
+        self._metadata._connect_events()
+        self._metadata.refresh()
+        super().showEvent(event)
 
 
 # TODO:

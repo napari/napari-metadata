@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from napari.components._viewer_constants import CanvasPosition
+from napari.settings import NapariSettings, get_settings
 
 from napari_metadata.viewer_widgets._base import ViewerComponentBase
 from napari_metadata.viewer_widgets._scale_bar import (
@@ -18,13 +19,19 @@ from napari_metadata.viewer_widgets._scale_bar import (
     ScaleBarPosition,
     ScaleBarTicks,
     ScaleBarVisible,
+    ScaleBarWidget,
     _supports_auto_box_color,
+    _supports_auto_font_size,
     get_scale_bar,
 )
 
 requires_auto_box_color = pytest.mark.skipif(
     not _supports_auto_box_color(),
     reason='automatic box color (box_color=None) was added in napari 0.7.0',
+)
+requires_auto_font_size = pytest.mark.skipif(
+    not _supports_auto_font_size(),
+    reason='automatic font size (font_size=None) was added in napari 0.10.0',
 )
 
 
@@ -128,14 +135,218 @@ class TestScaleBarFontSize:
 
         assert get_scale_bar(viewer_model).font_size == 16.0
 
-    def test_clear_resets_to_default(self, viewer_model, parent_widget):
-        get_scale_bar(viewer_model).font_size = 24.0
+    def test_clear_refreshes_font_size(self, viewer_model, parent_widget):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 6
+        component = ScaleBarFontSize(viewer_model, parent_widget)
+
+        scale_bar.font_size = 18
+        # A standalone ScaleBarFontSize does not connect the
+        # spinbox value to the font_size signal. The value
+        # should stay the same.
+        assert component._font_size_spinbox.value() == 6
+
+        # This updates the spinbox
+        component.clear()
+
+        assert component._font_size_spinbox.value() == 18
+
+    def test_no_auto_checkbox_without_napari_support(
+        self, viewer_model, parent_widget, monkeypatch
+    ):
+        monkeypatch.setattr(
+            'napari_metadata.viewer_widgets._scale_bar._supports_auto_font_size',
+            lambda: False,
+        )
+        component = ScaleBarFontSize(viewer_model, parent_widget)
+
+        assert component._auto_cb is None
+        assert component.value_widgets == [component._font_size_spinbox]
+
+    @requires_auto_font_size
+    def test_initial_states_when_font_size_is_none(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = None
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 20)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert scale_bar.font_size is None
+        assert component._font_size_spinbox.value() == 20
+        assert not component._font_size_spinbox.isEnabled()
+        assert component._auto_cb.isChecked()
+
+    @requires_auto_font_size
+    def test_checked_auto_checkbox_sets_font_size_values(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 15
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 6)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._font_size_spinbox.value() == 15
+        assert component._font_size_spinbox.isEnabled()
+        assert not component._auto_cb.isChecked()
+
+        component._auto_cb.setChecked(True)
+
+        assert scale_bar.font_size is None
+        assert component._font_size_spinbox.value() == 6
+        assert not component._font_size_spinbox.isEnabled()
+        assert component._auto_cb.isChecked()
+
+    @requires_auto_font_size
+    def test_unchecking_auto_sets_font_size_to_settings_value(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = None
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 11)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._auto_cb.isChecked()
+        assert scale_bar.font_size is None
+
+        component._auto_cb.setChecked(False)
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.isEnabled()
+        assert component._font_size_spinbox.value() == 11
+        assert scale_bar.font_size == 11
+
+    @requires_auto_font_size
+    def test_font_size_setting_updates_checkbox_and_spinbox_states(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 5
+
+        settings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 20)
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.value() == 5
+
+        scale_bar.font_size = None
+
+        assert component._auto_cb.isChecked()
+        assert component._font_size_spinbox.value() == 20
+        assert not component._font_size_spinbox.isEnabled()
+
+        scale_bar.font_size = 3
+
+        assert not component._auto_cb.isChecked()
+        assert component._font_size_spinbox.isEnabled()
+        assert component._font_size_spinbox.value() == 3
+
+    @requires_auto_font_size
+    def test_font_size_none_applies_settings_font_size(
+        self, viewer_model, parent_widget, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 6)
+        get_scale_bar(viewer_model).font_size = None
         component = ScaleBarFontSize(viewer_model, parent_widget)
         component.load_entries()
 
-        component.clear()
+        assert component._font_size_spinbox.value() == 6
+        assert get_scale_bar(viewer_model).font_size is None
 
-        assert component.value_widgets[0].value() == 10.0
+    @requires_auto_font_size
+    def test_settings_font_size_updates_spinbox(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 7)
+        get_scale_bar(viewer_model).font_size = None
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        component = widget._metadata._scale_bar_font_size
+
+        assert component._font_size_spinbox.value() == 7
+
+        settings.appearance.font_size = 17
+        assert component._font_size_spinbox.value() == 17
+
+        assert get_scale_bar(viewer_model).font_size is None
+
+    def test_settings_font_size_change_respects_font_size_value(
+        self, viewer_model, parent_widget, monkeypatch
+    ):
+        settings = get_settings()
+        # NapariSettings saves to the user's config file on every change.
+        monkeypatch.setattr(type(settings), '_maybe_save', lambda self: None)
+        monkeypatch.setattr(settings.appearance, 'font_size', 18)
+        scale_bar = get_scale_bar(viewer_model)
+        scale_bar.font_size = 8
+        # Connect directly instead of showing a window: on napari 0.5.2 a
+        # global font size change while a ScaleBarWidget is shown segfaults
+        # in QToggleSwitch painting on CI (ubuntu, xvfb).
+        metadata = ScaleBarMetadata(viewer_model, parent_widget)
+        metadata._connect_events()
+        metadata.refresh()
+        spinbox = metadata._scale_bar_font_size._font_size_spinbox
+
+        settings.appearance.font_size = 17
+
+        assert spinbox.value() == 8
+        assert scale_bar.font_size == 8
+        metadata._disconnect_events()
+
+    @requires_auto_font_size
+    def test_font_size_updates_after_reopening(
+        self, viewer_model, qtbot, monkeypatch
+    ):
+        settings: NapariSettings = get_settings()
+        monkeypatch.setattr(settings.appearance, 'font_size', 9)
+        get_scale_bar(viewer_model).font_size = None
+
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+
+        spinbox = widget._metadata._scale_bar_font_size._font_size_spinbox
+
+        widget.close()
+        settings.appearance.font_size = 19
+        assert spinbox.value() == 9
+
+        widget.show()
+        assert spinbox.value() == 19
+
+        settings.appearance.font_size = 6
+        assert spinbox.value() == 6
 
 
 class TestScaleBarFixedLength:
@@ -519,9 +730,12 @@ class TestScaleBarMetadata:
         assert component_b.loaded_viewers == [viewer_model]
 
     def test_visible_event_refreshes_visibility_component(
-        self, viewer_model, parent_widget
+        self, viewer_model, qtbot
     ):
-        coordinator = ScaleBarMetadata(viewer_model, parent_widget)
+        widget = ScaleBarWidget(viewer_model)
+        qtbot.addWidget(widget)
+        widget.show()
+        coordinator = widget._metadata
         visibility_component = coordinator._scale_bar_visible
         initial_checked = visibility_component.value_widgets[0].isChecked()
 
